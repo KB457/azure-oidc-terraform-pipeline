@@ -9,9 +9,9 @@ resource "azurerm_virtual_network" "demo" {
   resource_group_name = data.azurerm_resource_group.demo.name
 
   tags = {
-    project   = "pipeline"
-    ephemeral = "true"
-    expiry    = "2026-12-29"
+    project    = "pipeline"
+    ephemeral  = "true"
+    expiry     = "2026-12-29"
     managed_by = "terraform"
   }
 }
