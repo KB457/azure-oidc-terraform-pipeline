@@ -1,0 +1,92 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      ARM_USE_OIDC: "true"
+      ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      PLAN_PASSPHRASE: ${{ secrets.PLAN_PASSPHRASE }}
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.14.0
+          terraform_wrapper: false
+
+      - name: Init
+        run: terraform init
+
+      - name: Plan
+        run: terraform plan -no-color -out=tfplan
+
+      - name: Show the plan in the run summary
+        run: |
+          terraform show -no-color tfplan > plan.txt
+          { echo "### Terraform plan"; echo "<pre>"; cat plan.txt; echo "</pre>"; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Encrypt the plan
+        run: openssl enc -aes-256-cbc -pbkdf2 -salt -in tfplan -out tfplan.enc -pass env:PLAN_PASSPHRASE
+
+      - name: Upload the encrypted plan
+        uses: actions/upload-artifact@v4
+        with:
+          name: tfplan
+          path: tfplan.enc
+          retention-days: 1
+
+  apply:
+    needs: plan
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      ARM_USE_OIDC: "true"
+      ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      PLAN_PASSPHRASE: ${{ secrets.PLAN_PASSPHRASE }}
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.14.0
+          terraform_wrapper: false
+
+      - name: Download the encrypted plan
+        uses: actions/download-artifact@v4
+        with:
+          name: tfplan
+
+      - name: Decrypt the plan
+        run: openssl enc -d -aes-256-cbc -pbkdf2 -in tfplan.enc -out tfplan -pass env:PLAN_PASSPHRASE
+
+      - name: Init
+        run: terraform init
+
+      - name: Apply the reviewed plan
+        run: terraform apply -no-color tfplan
