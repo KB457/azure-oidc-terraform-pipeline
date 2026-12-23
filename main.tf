@@ -12,5 +12,6 @@ resource "azurerm_virtual_network" "demo" {
     project   = "pipeline"
     ephemeral = "true"
     expiry    = "2026-12-29"
+    managed_by = "terraform"
   }
 }
