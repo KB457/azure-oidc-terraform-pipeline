@@ -30,6 +30,17 @@ jobs:
       - name: Format check
         run: terraform fmt -check -recursive
 
+      - name: Set up TFLint
+        uses: terraform-linters/setup-tflint@v4
+
+      - name: TFLint
+        run: tflint
+
+      - name: Security scan (Checkov)
+        run: |
+          pip install checkov
+          checkov -d . --framework terraform --quiet
+
       - name: Init
         run: terraform init
 
