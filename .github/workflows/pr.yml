@@ -53,6 +53,11 @@ jobs:
       - name: Save readable plan
         run: terraform show -no-color tfplan > plan.txt
 
+      - name: Hide subscription ID
+        env:
+          SUB_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+        run: sed -i "s/${SUB_ID}/<subscription-id>/gI" plan.txt
+
       - name: Post plan as a PR comment
         uses: actions/github-script@v7
         with:
