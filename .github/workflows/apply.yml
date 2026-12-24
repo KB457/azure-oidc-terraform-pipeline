@@ -40,8 +40,11 @@ jobs:
         run: terraform plan -no-color -out=tfplan
 
       - name: Show the plan in the run summary
+        env:
+          SUB_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
         run: |
           terraform show -no-color tfplan > plan.txt
+          sed -i "s/${SUB_ID}/<subscription-id>/gI" plan.txt
           { echo "### Terraform plan"; echo "<pre>"; cat plan.txt; echo "</pre>"; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Encrypt the plan
